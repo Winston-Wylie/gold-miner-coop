@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>黄金矿工 · 双人联机</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <header class="top-bar">
+        <div class="brand-lockup">
+          <svg class="brand-emblem" viewBox="0 0 36 36" aria-hidden="true">
+            <polygon points="18,3 28,11 32,23 22,33 9,31 4,19 10,8" fill="#f4b942" stroke="#5a3412" stroke-width="2.5" />
+            <polygon points="14,10 22,12 24,20 15,24 10,17" fill="#ffe68a" />
+          </svg>
+          <span class="brand-title">黄金矿工 · 双人联机</span>
+        </div>
+
+        <div id="hud-cluster" class="hud-cluster hidden" aria-live="polite">
+          <div class="hud-metric">
+            <span class="hud-label">团队金币</span>
+            <span id="hud-score" class="hud-value tabular">$0</span>
+            <span id="hud-target" class="hud-sub tabular">/ $1,000</span>
+          </div>
+          <div class="hud-divider" aria-hidden="true"></div>
+          <div class="hud-metric">
+            <span class="hud-label">关卡</span>
+            <span id="hud-level" class="hud-value tabular">1 / 8</span>
+          </div>
+          <div class="hud-divider" aria-hidden="true"></div>
+          <div class="hud-metric">
+            <span class="hud-label">倒计时</span>
+            <span id="hud-time" class="hud-value tabular">45s</span>
+          </div>
+          <div class="hud-divider" aria-hidden="true"></div>
+          <div class="hud-metric">
+            <span class="hud-label">炸药</span>
+            <span id="hud-dynamite" class="hud-value tabular">1</span>
+          </div>
+          <div id="hud-buffs" class="hud-buffs"></div>
+        </div>
+
+        <div class="top-actions">
+          <button id="btn-mute" class="icon-btn" type="button" title="开关音效" aria-label="开关音效">
+            <span id="mute-label">音效：开</span>
+          </button>
+          <button id="btn-exit-game" class="icon-btn hidden" type="button">返回首页</button>
+        </div>
+      </header>
+
+      <main class="stage-area">
+        <div class="canvas-frame">
+          <canvas id="mine-canvas" width="960" height="640"></canvas>
+
+          <!-- Home / Landing Overlay -->
+          <section id="screen-home" class="overlay-stage">
+            <div class="timber-panel home-panel">
+              <h1 class="hero-title">双人合作，下井淘金</h1>
+              <p class="hero-copy">8 关闯关，每关 45 秒且最后 10 秒奖励翻倍，两人同时钩中大金块还能触发合力加速。</p>
+
+              <div class="segmented-switch" role="tablist" aria-label="游戏模式">
+                <button id="tab-online" class="seg-btn active" type="button" role="tab" aria-selected="true">
+                  在线联机
+                </button>
+                <button id="tab-local" class="seg-btn" type="button" role="tab" aria-selected="false">
+                  本地同屏双人
+                </button>
+              </div>
+
+              <div id="panel-online" class="mode-pane">
+                <label class="field-group">
+                  <span class="field-label">你的矿工昵称</span>
+                  <input id="input-name" class="text-input" type="text" maxlength="14" placeholder="例如：阿金" value="矿工阿金" />
+                </label>
+
+                <button id="btn-create-room" class="primary-btn" type="button">创建联机房间</button>
+
+                <div class="join-divider"><span>或输入房间码加入好友</span></div>
+
+                <form id="form-join-room" class="join-row">
+                  <input
+                    id="input-room-code"
+                    class="text-input code-input tabular"
+                    type="text"
+                    maxlength="4"
+                    placeholder="4 位房间码"
+                    autocomplete="off"
+                  />
+                  <button id="btn-join-room" class="secondary-btn" type="submit">加入房间</button>
+                </form>
+              </div>
+
+              <div id="panel-local" class="mode-pane hidden">
+                <div class="controls-list">
+                  <div class="control-row">
+                    <span class="control-who p1-text">P1 左侧矿工</span>
+                    <span class="control-keys">S 下钩，W 炸药</span>
+                  </div>
+                  <div class="control-row">
+                    <span class="control-who p2-text">P2 右侧矿工</span>
+                    <span class="control-keys">↓ 下钩，↑ 炸药</span>
+                  </div>
+                </div>
+                <button id="btn-start-local" class="primary-btn" type="button">开始本地双人闯关</button>
+              </div>
+
+              <p id="home-error" class="error-line hidden" role="alert"></p>
+            </div>
+          </section>
+
+          <!-- Lobby Overlay -->
+          <section id="screen-lobby" class="overlay-stage hidden">
+            <div class="timber-panel lobby-panel">
+              <div class="lobby-header">
+                <div>
+                  <h2 class="panel-heading">矿井准备室</h2>
+                  <p class="panel-sub">将邀请链接发给好友，两人点击准备后即刻开挖</p>
+                </div>
+                <div class="room-code-box">
+                  <span class="field-label">房间号</span>
+                  <strong id="lobby-code" class="room-code-text tabular">----</strong>
+                </div>
+              </div>
+
+              <div class="invite-bar">
+                <span id="invite-url-preview" class="invite-url"></span>
+                <button id="btn-copy-invite" class="secondary-btn" type="button">复制邀请链接</button>
+              </div>
+
+              <div class="seats-grid">
+                <div id="seat-0" class="seat-slot">
+                  <div class="seat-role p1-text">P1 左侧矿机</div>
+                  <div id="seat-0-name" class="seat-name">等待加入...</div>
+                  <div id="seat-0-state" class="seat-state">未连接</div>
+                </div>
+                <div id="seat-1" class="seat-slot">
+                  <div class="seat-role p2-text">P2 右侧矿机</div>
+                  <div id="seat-1-name" class="seat-name">等待好友加入...</div>
+                  <div id="seat-1-state" class="seat-state">空位</div>
+                </div>
+              </div>
+
+              <div id="host-level-row" class="host-level-row hidden">
+                <label class="level-select-label" for="select-start-level">起始关卡</label>
+                <select id="select-start-level" class="text-input level-select">
+                  <option value="1">第 1 关（经典开局）</option>
+                  <option value="2">第 2 关（随机派对主题）</option>
+                  <option value="3">第 3 关（炸药桶危机）</option>
+                  <option value="4">第 4 关（深层金脉）</option>
+                  <option value="5">第 5 关（钻石狂潮）</option>
+                  <option value="6">第 6 关（秘宝金库）</option>
+                  <option value="7">第 7 关（双炸药峡谷）</option>
+                  <option value="8">第 8 关（黄金终章）</option>
+                </select>
+              </div>
+
+              <div class="lobby-actions">
+                <button id="btn-toggle-ready" class="primary-btn" type="button">准备就绪</button>
+                <button id="btn-leave-room" class="ghost-btn" type="button">退出房间</button>
+              </div>
+
+              <p id="lobby-error" class="error-line hidden" role="alert"></p>
+            </div>
+          </section>
+
+          <!-- Shop Overlay -->
+          <section id="screen-shop" class="overlay-stage hidden">
+            <div class="timber-panel shop-panel">
+              <div class="shop-top">
+                <div class="shopkeeper-wrap">
+                  <svg class="shopkeeper-avatar" viewBox="0 0 64 64" aria-hidden="true">
+                    <circle cx="32" cy="34" r="24" fill="#e9b88a" stroke="#4a2c15" stroke-width="2.5" />
+                    <path d="M12,26 C14,10 50,10 52,26 Z" fill="#5e3a20" stroke="#3a210f" stroke-width="2.5" />
+                    <rect x="8" y="23" width="48" height="6" rx="3" fill="#7a4c28" stroke="#3a210f" stroke-width="2" />
+                    <circle cx="24" cy="34" r="2.8" fill="#2c190c" />
+                    <circle cx="40" cy="34" r="2.8" fill="#2c190c" />
+                    <path d="M21,43 Q32,52 43,43" fill="#fff3dc" stroke="#4a2c15" stroke-width="2.5" />
+                  </svg>
+                  <div>
+                    <h2 class="panel-heading">矿工杂货铺</h2>
+                    <p id="shop-tip" class="panel-sub">挑点顺手家伙再去下一层，道具全部由团队金币买单！</p>
+                  </div>
+                </div>
+                <div class="wallet-box">
+                  <span class="field-label">当前团队金币</span>
+                  <strong id="shop-score" class="wallet-value tabular">$0</strong>
+                </div>
+              </div>
+
+              <div id="shop-items-grid" class="shop-grid"></div>
+
+              <div class="casino-section">
+                <div class="casino-head">
+                  <div>
+                    <h3 class="casino-title">地下赌场 · 矿工老虎机</h3>
+                    <p id="casino-result-text" class="casino-sub">花点小钱搏一把，可能开出 3.5 倍钻矿大奖，也可能招来偷钻精灵！</p>
+                  </div>
+                  <span id="casino-spins-left" class="casino-spins tabular">剩余 2 / 2 次</span>
+                </div>
+                <div class="casino-row">
+                  <div class="casino-reels" aria-live="polite">
+                    <span id="reel-0" class="casino-reel">🪙</span>
+                    <span id="reel-1" class="casino-reel">💎</span>
+                    <span id="reel-2" class="casino-reel">🍀</span>
+                  </div>
+                  <div class="casino-actions">
+                    <button id="btn-casino-small" class="secondary-btn shop-buy-btn tabular" type="button">
+                      小试手气 $150
+                    </button>
+                    <button id="btn-casino-big" class="primary-btn shop-buy-btn tabular" type="button">
+                      豪赌一把 $350
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="shop-footer">
+                <div id="shop-ready-status" class="shop-ready-text"></div>
+                <button id="btn-shop-ready" class="primary-btn" type="button">准备进入下一关</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Pause / Reconnect Overlay -->
+          <section id="screen-pause" class="overlay-stage hidden">
+            <div class="timber-panel pause-panel">
+              <h2 class="panel-heading">矿井临时暂停</h2>
+              <p id="pause-reason" class="panel-sub">正在等待队友重连...</p>
+              <button id="btn-pause-home" class="secondary-btn" type="button">返回首页</button>
+            </div>
+          </section>
+
+          <!-- Game Over / Victory Overlay -->
+          <section id="screen-gameover" class="overlay-stage hidden">
+            <div class="timber-panel gameover-panel">
+              <h2 id="over-heading" class="panel-heading">本轮淘金止步第 <span id="over-level" class="tabular">1</span> 关</h2>
+              <p id="over-summary" class="panel-sub"></p>
+
+              <div id="over-players" class="over-players-grid"></div>
+
+              <div class="lobby-actions">
+                <button id="btn-restart" class="primary-btn" type="button">再来一局</button>
+                <button id="btn-over-home" class="ghost-btn" type="button">返回首页</button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Compact Controls Strip below Canvas -->
+        <div id="game-controls-bar" class="controls-bar hidden">
+          <div id="online-touch-controls" class="touch-row hidden">
+            <button id="btn-touch-launch" class="primary-btn touch-action-btn" type="button">
+              下钩抓矿（空格 / ↓ / 点击矿区）
+            </button>
+            <button id="btn-touch-dynamite" class="danger-btn touch-action-btn" type="button">
+              引爆炸药（W / ↑）
+            </button>
+          </div>
+          <div id="local-touch-controls" class="local-controls-row hidden">
+            <div class="local-pad">
+              <span class="p1-text pad-title">P1 左侧</span>
+              <button id="btn-p1-launch" class="secondary-btn" type="button">S 下钩</button>
+              <button id="btn-p1-dynamite" class="danger-btn" type="button">W 炸药</button>
+            </div>
+            <div class="local-pad">
+              <span class="p2-text pad-title">P2 右侧</span>
+              <button id="btn-p2-launch" class="secondary-btn" type="button">↓ 下钩</button>
+              <button id="btn-p2-dynamite" class="danger-btn" type="button">↑ 炸药</button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script type="module" src="/src/app.ts"></script>
+  </body>
+</html>
