@@ -14,6 +14,7 @@
 
 ## 最近完成
 
+- 2026-12-05 19:12 修复 Render 部署失败（构建日志 `Exited with status 127`，原因为 `NODE_ENV=production` 下 `npm install` 跳过 `devDependencies` 导致找不到 `vite` / `tsc`）：将构建工具移入 `dependencies`、构建命令改为 `npm install --include=dev && npm run build`、`package-lock.json` 切换为官方 npm 源并声明 `engines.node`；待推送后在 Render 重新部署验证。
 - 2026-12-05 15:49 完成开源脱敏与公开仓库初始化准备（清理测试昵称、本地环境备注与历史临时隧道域名，扩充 `.gitignore` 排除本地缓存与环境配置）。
 - 2026-12-05 14:52 修复临时隧道过期守护逻辑，[scripts/tunnel.mjs](scripts/tunnel.mjs) 支持自动检测 `Unauthorized: Tunnel not found` 并重建新隧道。
 - 2026-12-05 11:05 玩法二次强化上线（盗宝精灵偷后反方向先慢后快逃窜、8 关战役、水下秘境、宝藏狂欢节与最后 10 秒奖励翻倍 `x2`）。
