@@ -24,7 +24,10 @@ import type {
 } from '../../shared/types.js';
 import { soundEngine } from './audio.js';
 import { NetClient } from './net.js';
+import { PeerNetClient } from './p2p.js';
 import { MineRenderer } from './renderer.js';
+
+type GameTransport = NetClient | PeerNetClient;
 
 type AppMode = 'HOME' | 'LOBBY' | 'ONLINE_GAME' | 'LOCAL_GAME';
 
@@ -45,7 +48,8 @@ class GoldMinerApp {
   private canvas = $('mine-canvas') as HTMLCanvasElement;
   private canvasFrame = this.canvas.parentElement as HTMLElement;
   private renderer = new MineRenderer(this.canvas);
-  private net: NetClient;
+  private net: GameTransport;
+  private useWsMode: boolean;
 
   private mode: AppMode = 'HOME';
   private onlineSlot: PlayerSlot | null = null;
@@ -95,15 +99,24 @@ class GoldMinerApp {
   private btnP2Dynamite = $('btn-p2-dynamite') as HTMLButtonElement;
 
   constructor() {
-    this.net = new NetClient(
-      (msg) => this.handleServerMessage(msg),
-      (connected) => this.handleConnectionChange(connected)
-    );
+    this.useWsMode =
+      new URLSearchParams(window.location.search).get('mode') === 'ws';
+    this.net = this.useWsMode
+      ? new NetClient(
+          (msg) => this.handleServerMessage(msg),
+          (connected) => this.handleConnectionChange(connected)
+        )
+      : new PeerNetClient(
+          (msg) => this.handleServerMessage(msg),
+          (connected) => this.handleConnectionChange(connected)
+        );
 
     this.bindEvents();
     this.prefillFromUrl();
     this.tryAutoReconnect();
-    void this.fetchPublicBaseUrl();
+    if (this.useWsMode) {
+      void this.fetchPublicBaseUrl();
+    }
     this.syncUiChrome();
     requestAnimationFrame((ts) => this.loop(ts));
   }
@@ -124,14 +137,24 @@ class GoldMinerApp {
     }
   }
 
-  private getInviteBaseUrl(): string {
+  private buildInviteUrl(code: string): string {
     const isLocalHost =
       window.location.hostname === 'localhost' ||
       window.location.hostname === '127.0.0.1';
-    if (isLocalHost && this.publicBaseUrl) {
-      return this.publicBaseUrl;
+    if (this.useWsMode && isLocalHost && this.publicBaseUrl) {
+      return `${this.publicBaseUrl}/?room=${code}`;
     }
-    return window.location.origin;
+    const base = `${window.location.origin}${window.location.pathname}`;
+    const suffix = this.useWsMode ? `room=${code}&mode=ws` : `room=${code}`;
+    return `${base}?${suffix}`;
+  }
+
+  private buildCleanUrl(room?: string): string {
+    const params = new URLSearchParams();
+    if (room) params.set('room', room);
+    if (this.useWsMode) params.set('mode', 'ws');
+    const qs = params.toString();
+    return qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
   }
 
   private prefillFromUrl(): void {
@@ -192,7 +215,7 @@ class GoldMinerApp {
 
     $('btn-copy-invite').addEventListener('click', async () => {
       if (!this.roomCode) return;
-      const inviteUrl = `${this.getInviteBaseUrl()}/?room=${this.roomCode}`;
+      const inviteUrl = this.buildInviteUrl(this.roomCode);
       try {
         await navigator.clipboard.writeText(inviteUrl);
         const btn = $('btn-copy-invite');
@@ -380,7 +403,7 @@ class GoldMinerApp {
     this.renderer.resetEffects();
     this.showError(this.homeError, '');
     this.showError(this.lobbyError, '');
-    window.history.replaceState({}, '', '/');
+    window.history.replaceState({}, '', this.buildCleanUrl());
     this.syncUiChrome();
   }
 
@@ -398,7 +421,7 @@ class GoldMinerApp {
         this.roomCode = msg.code;
         this.onlineSlot = msg.slot;
         this.net.saveSession(msg.code, msg.token);
-        window.history.replaceState({}, '', `/?room=${msg.code}`);
+        window.history.replaceState({}, '', this.buildCleanUrl(msg.code));
         if (this.mode === 'HOME') {
           this.mode = 'LOBBY';
         }
@@ -526,7 +549,7 @@ class GoldMinerApp {
   private renderLobby(): void {
     if (!this.lobby) return;
     $('lobby-code').textContent = this.lobby.code;
-    const inviteUrl = `${this.getInviteBaseUrl()}/?room=${this.lobby.code}`;
+    const inviteUrl = this.buildInviteUrl(this.lobby.code);
     $('invite-url-preview').textContent = inviteUrl;
 
     this.lobby.seats.forEach((seat, idx) => {

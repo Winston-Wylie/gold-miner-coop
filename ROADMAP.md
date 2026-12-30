@@ -2,18 +2,19 @@
 
 ## 当前状态
 
-- 阶段: 8 关合作版（含盗宝精灵反方向慢起加速逃窜、水下秘境、宝藏狂欢节、地下赌场老虎机与最后 10 秒奖励翻倍）已完成开发测试并完成开源脱敏，可随时推送至公开 GitHub 仓库并接入 Render / Fly.io 云端托管。
+- 阶段: 纯静态网页版（PeerJS WebRTC P2P 联机 + 本地同屏双人）已完成改造，并配置 GitHub Pages 自动构建发布工作流。
 
 ## 进行中
 
-- 暂无
+- 推送 `main` 并启用 GitHub Pages 获取永久静态地址。
 
 ## 待确认
 
-- 推送 GitHub 后在 Render 绑定仓库启用免费云端永久网址。
+- 无
 
 ## 最近完成
 
+- 2026-12-30 20:53 新增纯静态 WebRTC P2P 联机方案（[client/src/p2p.ts](client/src/p2p.ts)）：房主浏览器内置权威状态机并通过 PeerJS DataConnection 与好友同步，支持 `?room=XXXX` 邀请链接与 GitHub Pages 子路径相对资源（`base: './'`），并将构建产物发布至 `gh-pages` 分支托管（仍保留 `?mode=ws` 兼容原后端模式）。
 - 2026-12-05 19:12 修复 Render 部署失败（构建日志 `Exited with status 127`，原因为 `NODE_ENV=production` 下 `npm install` 跳过 `devDependencies` 导致找不到 `vite` / `tsc`）：将构建工具移入 `dependencies`、构建命令改为 `npm install --include=dev && npm run build`、`package-lock.json` 切换为官方 npm 源并声明 `engines.node`；待推送后在 Render 重新部署验证。
 - 2026-12-05 15:49 完成开源脱敏与公开仓库初始化准备（清理测试昵称、本地环境备注与历史临时隧道域名，扩充 `.gitignore` 排除本地缓存与环境配置）。
 - 2026-12-05 14:52 修复临时隧道过期守护逻辑，[scripts/tunnel.mjs](scripts/tunnel.mjs) 支持自动检测 `Unauthorized: Tunnel not found` 并重建新隧道。

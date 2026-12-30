@@ -49,19 +49,15 @@ npm start
   - 每关结束后可购买炸药、大力神水、幸运三叶草、石头收藏书、优质钻石粉。
   - 同屏内置「地下赌场 · 矿工老虎机」，每关最多抽 2 次（$150 小试手气 / $350 豪赌一把），可能翻倍暴富或白拿道具，手黑也可能招来下一关的赏金精灵。
 
-## 跨公网和朋友一起玩
+## 跨公网和朋友一起玩（纯静态零后端 + 云端可选）
 
-项目自带单端口静态托管 + `/ws` WebSocket 服务，已内置 [Dockerfile](Dockerfile)、[render.yaml](render.yaml) 与 [fly.toml](fly.toml)，可按下面三种方式之一上线公网：
+项目默认采用 **纯静态 WebRTC P2P（PeerJS）联机 + 本地同屏双人**，无需搭建后端即可直接托管到 GitHub Pages、Cloudflare Pages 或 Vercel 静态站（构建输出目录为 `dist/client`）：
 
-1. **方式一：本机临时公网开黑（Cloudflare Quick Tunnel，零云服务器成本）**
-   - 保持本机 `npm start` 运行在 `3000` 端口。
-   - 另开终端执行 `npm run tunnel`（自动调用 `.tmp/cloudflared/cloudflared` 或系统 `cloudflared` 建立 `--protocol http2` 隧道）。
-   - 终端会输出一个临时 `https://xxxx.trycloudflare.com` 地址（同时支持 HTTPS 与 WSS），把房间邀请链接发给外网朋友就能直接连进来；关掉终端即停止公网暴露。
-2. **方式二：云平台免费/低门槛常驻部署（Render / Fly.io / Zeabur）**
-   - 把项目推到 GitHub 仓库后，直接在 Render（选 Web Service，自动识别 [render.yaml](render.yaml)）或 Zeabur 导入仓库部署；或用 `flyctl launch` 读取 [fly.toml](fly.toml)（默认香港 `hkg` 节点）。
-   - 注意选支持 WebSocket 长连接的托管平台（Node Web Service / 容器托管均可，纯静态站托管不支持 `/ws`）。
-3. **方式三：自有云服务器（VPS + Nginx HTTPS/WSS 反代）**
-   - 在服务器运行 `docker build -t gold-miner-coop . && docker run -d -p 3000:3000 gold-miner-coop`，并用 Nginx / Caddy 开启 HTTPS 且在 `/ws` 透传 `Upgrade` / `Connection` 请求头。
+1. **方式一：纯静态托管（推荐，GitHub Pages / Cloudflare Pages，0 元秒开不休眠）**
+   - 运行 `npm run build:client` 即可在 `dist/client` 生成完整的纯静态网站产物，可直接部署至 GitHub Pages（`gh-pages` 分支）、Cloudflare Pages 或 Vercel 静态站。
+   - 房主打开页面创建房间后由房主浏览器充当主机，朋友打开邀请链接（`?room=XXXX`）即可直接 P2P 联机（注意：房主需保持页面打开，极少数严格企业/校园网对称型 NAT 可能拦截 P2P 直连）。
+2. **方式二：本机或云端 WebSocket 权威后端（URL 加 `?mode=ws`）**
+   - 运行 `npm run build && npm start`（或通过 [Dockerfile](Dockerfile) / [render.yaml](render.yaml) / [fly.toml](fly.toml) 部署），在网址后附带 `?mode=ws` 即可切换为 Node.js WebSocket 权威服务端模式。
 
 ## 测试与检查
 
